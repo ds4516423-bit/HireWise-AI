@@ -127,14 +127,15 @@ st.sidebar.caption("Maximum file size: 200 MB")
 @st.cache_data(show_spinner=False)
 def load_data(source):
     """
-    Load CSV from either:
+    Load full CSV from either:
     - a URL string (http/https), or
     - raw bytes (uploaded file or downloaded content).
+    All 1,000,000 records are loaded.
     """
     if isinstance(source, str) and source.startswith(("http://", "https://")):
-        data = pd.read_csv(source, nrows=100000)
+        data = pd.read_csv(source)
     else:
-        data = pd.read_csv(io.BytesIO(source), nrows=100000)
+        data = pd.read_csv(io.BytesIO(source))
 
     data.columns = data.columns.astype(str).str.strip()
 
@@ -253,7 +254,7 @@ try:
         )
         active_source = uploaded_file.getvalue()
     else:
-        with st.spinner("Hugging Face-ல் இருந்து Dataset Load ஆகிறது..."):
+        with st.spinner("Hugging Face-ல் இருந்து 10 லட்சம் Dataset Load ஆகிறது... தயவுசெய்து காத்திருங்கள்."):
             df = load_data(HF_CSV_URL)
         active_source = HF_CSV_URL
 except Exception as error:
@@ -273,7 +274,7 @@ st.success(f"✅ Dataset loaded and prepared successfully: {len(df):,} records")
 
 @st.cache_resource(show_spinner=False)
 def train_models(source):
-    """Train one Random Forest pipeline for each target column."""
+    """Train one Random Forest pipeline for each target column using 70,000 sample."""
     training_data = load_data(source)
     models = {}
     metrics = {}
@@ -302,7 +303,7 @@ def train_models(source):
                 "for stratified splitting. Add more examples for each class."
             )
 
-        # Memory optimization: sample 70,000 rows if dataset is larger
+        # மாடல் பயிற்சிக்கு 70,000 வரிகள் மட்டும் எடுக்கப்படுகிறது
         if len(model_data) > 70000:
             model_data = model_data.sample(n=70000, random_state=42)
 
@@ -392,7 +393,7 @@ col4.metric(
 st.divider()
 
 # ==================================================
-# 4. CONFUSION MATRIX
+# 4. CONFUSION MATRIX (Toolbar Deleted)
 # ==================================================
 
 st.header("🎯 Confusion Matrix")
@@ -420,7 +421,13 @@ fig_cm = px.imshow(
     labels={"x": "Predicted Result", "y": "Actual Result", "color": "Count"},
     title=f"Confusion Matrix - {TARGET_NAMES[selected_task]}",
 )
-st.plotly_chart(fig_cm, use_container_width=True)
+
+# Plotly Toolbar (Camera, Zoom, Pan) நீக்கப்பட்டுள்ளது
+st.plotly_chart(
+    fig_cm,
+    use_container_width=True,
+    config={"displayModeBar": False}
+)
 
 
 # ==================================================
@@ -541,7 +548,7 @@ with st.expander("ℹ️ About HireWise AI"):
     - Interview Result
     - Application Status
 
-    **Dataset:** Human job prediction dataset.
+    **Dataset:** Human job prediction dataset (1,000,000 records).
 
     **Author:** SARAVANAN.D
     """)
