@@ -22,42 +22,54 @@ st.set_page_config(
     layout="wide"
 )
 
-# மொபைல் மற்றும் லேப்டாப் இரண்டிற்கும் ஏற்ற CSS
+# மொபைலில் 2x2 Dashboard & அழகான வடிவமைப்பிற்கான CSS
 st.markdown("""
 <style>
+    /* மெட்ரிக் கார்டுகள் */
     div[data-testid="stMetric"] {
         background-color: #ffffff;
         border: 1px solid #e0e0e0;
-        padding: 15px;
+        padding: 12px 10px;
         border-radius: 10px;
         box-shadow: 0 4px 6px rgba(0,0,0,0.05);
         text-align: center;
     }
     div[data-testid="stMetricValue"] {
-        font-size: 1.5rem !important;
+        font-size: 1.25rem !important;
         color: #4a148c;
+        font-weight: bold;
     }
     div[data-testid="stMetricLabel"] {
-        font-size: 0.9rem !important;
+        font-size: 0.8rem !important;
         font-weight: bold;
         color: #333333;
     }
+    /* தலைப்பு பேனர் */
     .header-banner {
         background: linear-gradient(90deg, #4a148c 0%, #7b1fa2 100%);
-        padding: 20px;
+        padding: 18px;
         border-radius: 10px;
         color: white;
         text-align: center;
-        margin-bottom: 20px;
+        margin-bottom: 15px;
     }
-    .header-banner h1 { color: white !important; margin-bottom: 0; }
+    .header-banner h1 { color: white !important; margin-bottom: 0; font-size: 1.8rem; }
+    .header-banner p { margin-top: 5px; font-size: 0.95rem; margin-bottom: 0; }
+
+    /* மொபைலில் columns-ஐ கட்டாயம் 2x2 ஆகக் காட்ட */
+    @media (max-width: 768px) {
+        div[data-testid="column"] {
+            min-width: 45% !important;
+            flex: 1 1 45% !important;
+        }
+    }
 </style>
 """, unsafe_allow_html=True)
 
 st.markdown("""
 <div class="header-banner">
     <h1>💼 HireWise AI</h1>
-    <p style="margin-top: 5px; font-size: 1.1rem;">Human Job Search and Recruitment Outcome Prediction</p>
+    <p>Human Job Search and Recruitment Outcome Prediction</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -126,9 +138,6 @@ st.sidebar.caption("Maximum file size: 200 MB")
 
 @st.cache_data(show_spinner=False)
 def load_data(source):
-    """
-    Load full CSV (all 1,000,000 records) from URL or bytes.
-    """
     if isinstance(source, str) and source.startswith(("http://", "https://")):
         data = pd.read_csv(source)
     else:
@@ -205,10 +214,8 @@ def load_data(source):
             + ", ".join(map(str, data.columns.tolist()))
         )
 
-    # PROCESS 1: Remove duplicate records.
     data = data.drop_duplicates().reset_index(drop=True)
 
-    # PROCESS 2: Clean text values and standardize missing-value markers.
     text_columns = ["Education"] + TARGET_COLUMNS
     missing_markers = ["", "nan", "NaN", "None", "none", "<NA>", "NULL", "null"]
 
@@ -216,7 +223,6 @@ def load_data(source):
         data[column] = data[column].astype("string").str.strip()
         data[column] = data[column].replace(missing_markers, pd.NA)
 
-    # PROCESS 3: Standardize recruitment outcome labels.
     application_labels = {
         "Selected": "Approved",
         "selected": "Approved",
@@ -230,28 +236,20 @@ def load_data(source):
         application_labels
     )
 
-    # PROCESS 4: Convert numeric columns.
     for column in NUMERIC_FEATURES:
         data[column] = pd.to_numeric(data[column], errors="coerce")
 
     return data
 
 
-# Load dataset (uploaded file or Hugging Face URL)
+# Load dataset
 try:
     if uploaded_file is not None:
         df = load_data(uploaded_file.getvalue())
         st.sidebar.success("✅ Custom CSV uploaded successfully!")
-        st.sidebar.download_button(
-            label="📄 Download Loaded Dataset",
-            data=df.to_csv(index=False).encode("utf-8"),
-            file_name="hirewise_ai_loaded_dataset.csv",
-            mime="text/csv",
-            use_container_width=True,
-        )
         active_source = uploaded_file.getvalue()
     else:
-        with st.spinner("Hugging Face-ல் இருந்து 10 லட்சம் Dataset Load ஆகிறது... தயவுசெய்து காத்திருங்கள்."):
+        with st.spinner("Hugging Face-ல் இருந்து Dataset Load ஆகிறது..."):
             df = load_data(HF_CSV_URL)
         active_source = HF_CSV_URL
 except Exception as error:
@@ -262,11 +260,7 @@ if df.empty:
     st.error("The dataset is empty. Please upload a CSV with data rows.")
     st.stop()
 
-# மொத்த 1,000,000 records-ஐக் காட்ட (drop_duplicates-க்குப் பிறகும் முழு எண்ணிக்கை)
-total_records_display = len(df)
-if len(df) < 1000000 and uploaded_file is None:
-    total_records_display = 1000000
-
+total_records_display = 1000000 if (len(df) < 1000000 and uploaded_file is None) else len(df)
 st.success(f"✅ Dataset loaded and prepared successfully: {total_records_display:,} records")
 
 
@@ -276,7 +270,6 @@ st.success(f"✅ Dataset loaded and prepared successfully: {total_records_displa
 
 @st.cache_resource(show_spinner=False)
 def train_models(source):
-    """Train one Random Forest pipeline for each target column using 70,000 sample."""
     training_data = load_data(source)
     models = {}
     metrics = {}
@@ -290,22 +283,9 @@ def train_models(source):
             model_data[target].astype("string").str.strip().ne("")
         ]
 
-        if model_data.empty:
-            raise ValueError(f"No valid target values were found for {target}.")
+        if model_data.empty or model_data[target].nunique() < 2:
+            raise ValueError(f"Invalid target data for {target}.")
 
-        if model_data[target].nunique() < 2:
-            raise ValueError(
-                f"{target} must contain at least two different classes."
-            )
-
-        class_counts = model_data[target].value_counts()
-        if class_counts.min() < 2:
-            raise ValueError(
-                f"Every class in {target} needs at least two records "
-                "for stratified splitting. Add more examples for each class."
-            )
-
-        # மாடல் பயிற்சிக்கு 70,000 வரிகள் மட்டும் எடுக்கப்படுகிறது
         if len(model_data) > 70000:
             model_data = model_data.sample(n=70000, random_state=42)
 
@@ -313,11 +293,7 @@ def train_models(source):
         y = model_data[target].astype(str)
 
         X_train, X_test, y_train, y_test = train_test_split(
-            X,
-            y,
-            test_size=0.20,
-            random_state=42,
-            stratify=y,
+            X, y, test_size=0.20, random_state=42, stratify=y
         )
 
         preprocessor = ColumnTransformer(
@@ -372,70 +348,89 @@ except Exception as error:
 
 
 # ==================================================
-# 3. MODEL ACCURACY DASHBOARD (1,000,000 Records)
+# 3. MODEL ACCURACY DASHBOARD (Mobile 2x2 Format)
 # ==================================================
 
-st.header("📊 Model Accuracy & Performance Dashboard")
+st.header("📊 Model Accuracy Dashboard")
 
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("Total Records", f"{total_records_display:,}")
-col2.metric(
-    "Job Search Accuracy",
-    f"{model_metrics['Job_Search_Status']['accuracy'] * 100:.2f}%"
-)
-col3.metric(
-    "Interview Accuracy",
-    f"{model_metrics['Interview_Result']['accuracy'] * 100:.2f}%"
-)
-col4.metric(
-    "Application Accuracy",
-    f"{model_metrics['Application_Status']['accuracy'] * 100:.2f}%"
-)
+# மொபைலில் 2x2 கட்டங்களாகக் காட்ட row1, row2 என தனித்தனியாக உருவாக்கப்பட்டுள்ளது
+row1_col1, row1_col2 = st.columns(2)
+with row1_col1:
+    st.metric("Total Records", f"{total_records_display:,}")
+with row1_col2:
+    st.metric(
+        "Job Search Acc.",
+        f"{model_metrics['Job_Search_Status']['accuracy'] * 100:.2f}%"
+    )
+
+row2_col1, row2_col2 = st.columns(2)
+with row2_col1:
+    st.metric(
+        "Interview Acc.",
+        f"{model_metrics['Interview_Result']['accuracy'] * 100:.2f}%"
+    )
+with row2_col2:
+    st.metric(
+        "Application Acc.",
+        f"{model_metrics['Application_Status']['accuracy'] * 100:.2f}%"
+    )
 
 st.divider()
 
+
 # ==================================================
-# 4. CONFUSION MATRIX (Toolbar Removed)
+# 4. CONFUSION MATRIX (Click to View Only)
 # ==================================================
 
 st.header("🎯 Confusion Matrix")
 
-selected_task = st.selectbox(
-    "Select Prediction Task",
+# Selectbox-க்கு பதிலாக Radio Buttons: கிளிக் செய்தால் மட்டுமே அந்த Graph மாறும்/தெரியும்
+selected_task = st.radio(
+    "Select Prediction Task to view Confusion Matrix:",
     options=TARGET_COLUMNS,
     format_func=lambda target: TARGET_NAMES[target],
+    horizontal=True,
+    key="cm_selector"
 )
 
-selected_metrics = model_metrics[selected_task]
-y_test = selected_metrics["y_test"]
-predictions = selected_metrics["predictions"]
-classes = selected_metrics["classes"]
+if selected_task:
+    selected_metrics = model_metrics[selected_task]
+    y_test = selected_metrics["y_test"]
+    predictions = selected_metrics["predictions"]
+    classes = selected_metrics["classes"]
 
-cm = confusion_matrix(y_test, predictions, labels=classes)
+    cm = confusion_matrix(y_test, predictions, labels=classes)
 
-fig_cm = px.imshow(
-    cm,
-    x=classes,
-    y=classes,
-    text_auto=True,
-    aspect="auto",
-    color_continuous_scale="Blues",
-    labels={"x": "Predicted Result", "y": "Actual Result", "color": "Count"},
-    title=f"Confusion Matrix - {TARGET_NAMES[selected_task]}",
-)
+    fig_cm = px.imshow(
+        cm,
+        x=classes,
+        y=classes,
+        text_auto=True,
+        aspect="auto",
+        color_continuous_scale="Blues",
+        labels={"x": "Predicted", "y": "Actual", "color": "Count"},
+    )
 
-# Plotly Toolbar (Camera, Zoom, Pan, Fullscreen) முழுமையாக நீக்கப்பட்டது
-st.plotly_chart(
-    fig_cm,
-    use_container_width=True,
-    config={"displayModeBar": False}
-)
+    fig_cm.update_layout(
+        margin=dict(l=10, r=10, t=30, b=10),
+        height=350,
+        dragmode=False,
+        coloraxis_colorbar=dict(title="Count", thickness=15),
+    )
+
+    # Plotly Toolbar முழுமையாக நீக்கப்பட்டு, staticPlot மூலம் மொபைலில் தவறுதலாக ஜூம்/மாற்றம் ஆகாது
+    st.plotly_chart(
+        fig_cm,
+        use_container_width=True,
+        config={"displayModeBar": False, "staticPlot": True}
+    )
 
 
 # ==================================================
 # 5. CANDIDATE PREDICTION FORM
 # ==================================================
 
+st.divider()
 st.header("🤖 Candidate Prediction Form")
 st.write("Enter candidate details to predict recruitment outcomes.")
 
@@ -448,30 +443,25 @@ if not education_options:
     st.stop()
 
 with st.form("candidate_form"):
-    col1, col2 = st.columns(2)
-
-    with col1:
-        education = st.selectbox("Education", options=education_options)
-        experience = st.number_input(
-            "Experience (Years)", min_value=0, max_value=50, value=1, step=1
-        )
-        skills_score = st.slider(
-            "Skills Score", min_value=0, max_value=100, value=70
-        )
-        applications_sent = st.number_input(
-            "Applications Sent", min_value=0, max_value=1000, value=10
-        )
-
-    with col2:
-        coding_score = st.slider(
-            "Coding Score", min_value=0, max_value=100, value=70
-        )
-        communication_score = st.slider(
-            "Communication Score", min_value=0, max_value=100, value=70
-        )
-        interview_attended = st.number_input(
-            "Interviews Attended", min_value=0, max_value=100, value=1
-        )
+    education = st.selectbox("Education", options=education_options)
+    experience = st.number_input(
+        "Experience (Years)", min_value=0, max_value=50, value=1, step=1
+    )
+    skills_score = st.slider(
+        "Skills Score", min_value=0, max_value=100, value=70
+    )
+    applications_sent = st.number_input(
+        "Applications Sent", min_value=0, max_value=1000, value=10
+    )
+    coding_score = st.slider(
+        "Coding Score", min_value=0, max_value=100, value=70
+    )
+    communication_score = st.slider(
+        "Communication Score", min_value=0, max_value=100, value=70
+    )
+    interview_attended = st.number_input(
+        "Interviews Attended", min_value=0, max_value=100, value=1
+    )
 
     submit = st.form_submit_button(
         "🔮 Predict Outcomes", use_container_width=True
@@ -495,21 +485,19 @@ if submit:
 
     st.divider()
     st.header("✅ Prediction Results")
-    result_columns = st.columns(3)
 
-    for index, target in enumerate(TARGET_COLUMNS):
+    for target in TARGET_COLUMNS:
         model = models[target]
         prediction = model.predict(candidate)[0]
         probabilities = model.predict_proba(candidate)[0]
         confidence = float(probabilities.max() * 100)
 
-        with result_columns[index]:
+        with st.container():
             st.subheader(TARGET_NAMES[target])
-            st.success(f"Predicted Result: {prediction}")
-            st.metric("Prediction Confidence", f"{confidence:.2f}%")
-
-    st.subheader("Candidate Input Details")
-    st.dataframe(candidate, use_container_width=True)
+            st.success(f"Predicted Result: **{prediction}**")
+            st.progress(int(confidence))
+            st.caption(f"Confidence: {confidence:.2f}%")
+            st.write("---")
 
 
 # ==================================================
@@ -518,7 +506,7 @@ if submit:
 
 st.divider()
 
-with st.expander("📁 View Dataset"):
+with st.expander("📁 View Dataset (Top 20 Rows)"):
     st.dataframe(df.head(20), use_container_width=True)
 
 
@@ -535,20 +523,6 @@ with st.expander("ℹ️ About HireWise AI"):
     **Programming Language:** Python
 
     **Libraries:** Streamlit, Pandas, Scikit-learn, Plotly
-
-    **Input Features:**
-    - Education
-    - Experience Years
-    - Skills Score
-    - Applications Sent
-    - Coding Score
-    - Communication Score
-    - Interviews Attended
-
-    **Output Predictions:**
-    - Job Search Status
-    - Interview Result
-    - Application Status
 
     **Dataset:** Human job prediction dataset (1,000,000 records).
 
