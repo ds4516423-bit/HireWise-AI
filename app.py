@@ -1,6 +1,7 @@
 import os
 import io
 import traceback
+import urllib.request
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -125,9 +126,17 @@ st.sidebar.caption("Maximum file size: 200 MB")
 
 
 @st.cache_data(show_spinner=False)
-def load_data(source_bytes):
-    """Read a CSV from bytes and standardize common column names."""
-    data = pd.read_csv(io.BytesIO(source_bytes), nrows=100000)  # Memory optimized
+def load_data(source):
+    """
+    Load CSV from either:
+    - a URL string (http/https), or
+    - raw bytes (uploaded file or downloaded content).
+    """
+    if isinstance(source, str) and source.startswith(("http://", "https://")):
+        data = pd.read_csv(source, nrows=100000)
+    else:
+        data = pd.read_csv(io.BytesIO(source), nrows=100000)
+
     data.columns = data.columns.astype(str).str.strip()
 
     normalized = {
@@ -195,8 +204,8 @@ def load_data(source_bytes):
         raise ValueError(
             "Missing required columns: "
             + ", ".join(missing_columns)
-            + ". Download the CSV template from the sidebar and use its "
-            "column names."
+            + ". Available columns: "
+            + ", ".join(map(str, data.columns.tolist()))
         )
 
     # PROCESS 1: Remove duplicate records.
@@ -243,9 +252,11 @@ try:
             mime="text/csv",
             use_container_width=True,
         )
+        active_source = uploaded_file.getvalue()
     else:
         with st.spinner("Hugging Face-ல் இருந்து Dataset Load ஆகிறது..."):
-            df = load_data(HF_CSV_URL.encode("utf-8"))
+            df = load_data(HF_CSV_URL)
+        active_source = HF_CSV_URL
 except Exception as error:
     st.error(f"❌ Dataset loading error: {error}")
     st.stop()
@@ -262,9 +273,9 @@ st.success(f"✅ Dataset loaded and prepared successfully: {len(df):,} records")
 # ==================================================
 
 @st.cache_resource(show_spinner=False)
-def train_models(dataset_bytes):
+def train_models(source):
     """Train one Random Forest pipeline for each target column."""
-    training_data = load_data(dataset_bytes)
+    training_data = load_data(source)
     models = {}
     metrics = {}
 
@@ -328,7 +339,7 @@ def train_models(dataset_bytes):
         model = Pipeline(steps=[
             ("preprocessor", preprocessor),
             ("classifier", RandomForestClassifier(
-                n_estimators=50,  # Faster performance
+                n_estimators=50,
                 random_state=42,
                 class_weight="balanced",
                 n_jobs=-1,
@@ -354,14 +365,8 @@ def train_models(dataset_bytes):
 
 
 try:
-    if uploaded_file is not None:
-        active_dataset_bytes = uploaded_file.getvalue()
-    else:
-        active_dataset_bytes = HF_CSV_URL.encode("utf-8")
-
     with st.spinner("Training Random Forest models... Please wait."):
-        models, model_metrics = train_models(active_dataset_bytes)
-
+        models, model_metrics = train_models(active_source)
 except Exception as error:
     st.error(f"❌ Model Training Error: {error}")
     st.stop()
