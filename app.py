@@ -25,7 +25,6 @@ st.set_page_config(
 # மொபைலில் 2x2 Dashboard & அழகான வடிவமைப்பிற்கான CSS
 st.markdown("""
 <style>
-    /* மெட்ரிக் கார்டுகள் */
     div[data-testid="stMetric"] {
         background-color: #ffffff;
         border: 1px solid #e0e0e0;
@@ -44,7 +43,6 @@ st.markdown("""
         font-weight: bold;
         color: #333333;
     }
-    /* தலைப்பு பேனர் */
     .header-banner {
         background: linear-gradient(90deg, #4a148c 0%, #7b1fa2 100%);
         padding: 18px;
@@ -56,7 +54,6 @@ st.markdown("""
     .header-banner h1 { color: white !important; margin-bottom: 0; font-size: 1.8rem; }
     .header-banner p { margin-top: 5px; font-size: 0.95rem; margin-bottom: 0; }
 
-    /* மொபைலில் columns-ஐ கட்டாயம் 2x2 ஆகக் காட்ட */
     @media (max-width: 768px) {
         div[data-testid="column"] {
             min-width: 45% !important;
@@ -353,7 +350,6 @@ except Exception as error:
 
 st.header("📊 Model Accuracy Dashboard")
 
-# மொபைலில் 2x2 கட்டங்களாகக் காட்ட row1, row2 என தனித்தனியாக உருவாக்கப்பட்டுள்ளது
 row1_col1, row1_col2 = st.columns(2)
 with row1_col1:
     st.metric("Total Records", f"{total_records_display:,}")
@@ -379,51 +375,48 @@ st.divider()
 
 
 # ==================================================
-# 4. CONFUSION MATRIX (Click to View Only)
+# 4. CONFUSION MATRIX (Old Selectbox Format Restored)
 # ==================================================
 
 st.header("🎯 Confusion Matrix")
 
-# Selectbox-க்கு பதிலாக Radio Buttons: கிளிக் செய்தால் மட்டுமே அந்த Graph மாறும்/தெரியும்
-selected_task = st.radio(
-    "Select Prediction Task to view Confusion Matrix:",
+selected_task = st.selectbox(
+    "Select Prediction Task",
     options=TARGET_COLUMNS,
     format_func=lambda target: TARGET_NAMES[target],
-    horizontal=True,
-    key="cm_selector"
 )
 
-if selected_task:
-    selected_metrics = model_metrics[selected_task]
-    y_test = selected_metrics["y_test"]
-    predictions = selected_metrics["predictions"]
-    classes = selected_metrics["classes"]
+selected_metrics = model_metrics[selected_task]
+y_test = selected_metrics["y_test"]
+predictions = selected_metrics["predictions"]
+classes = selected_metrics["classes"]
 
-    cm = confusion_matrix(y_test, predictions, labels=classes)
+cm = confusion_matrix(y_test, predictions, labels=classes)
 
-    fig_cm = px.imshow(
-        cm,
-        x=classes,
-        y=classes,
-        text_auto=True,
-        aspect="auto",
-        color_continuous_scale="Blues",
-        labels={"x": "Predicted", "y": "Actual", "color": "Count"},
-    )
+fig_cm = px.imshow(
+    cm,
+    x=classes,
+    y=classes,
+    text_auto=True,
+    aspect="auto",
+    color_continuous_scale="Blues",
+    labels={"x": "Predicted", "y": "Actual", "color": "Count"},
+    title=f"Confusion Matrix - {TARGET_NAMES[selected_task]}",
+)
 
-    fig_cm.update_layout(
-        margin=dict(l=10, r=10, t=30, b=10),
-        height=350,
-        dragmode=False,
-        coloraxis_colorbar=dict(title="Count", thickness=15),
-    )
+fig_cm.update_layout(
+    margin=dict(l=10, r=10, t=40, b=10),
+    height=380,
+    dragmode=False,
+    coloraxis_colorbar=dict(title="Count", thickness=15),
+)
 
-    # Plotly Toolbar முழுமையாக நீக்கப்பட்டு, staticPlot மூலம் மொபைலில் தவறுதலாக ஜூம்/மாற்றம் ஆகாது
-    st.plotly_chart(
-        fig_cm,
-        use_container_width=True,
-        config={"displayModeBar": False, "staticPlot": True}
-    )
+# Plotly Toolbar முழுமையாக நீக்கப்பட்டு, மொபைலில் தவறுதலாக மாறாமல் இருக்க staticPlot
+st.plotly_chart(
+    fig_cm,
+    use_container_width=True,
+    config={"displayModeBar": False, "staticPlot": True}
+)
 
 
 # ==================================================
