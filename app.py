@@ -345,29 +345,29 @@ except Exception as error:
 
 
 # ==================================================
-# 3. MODEL ACCURACY DASHBOARD (Mobile 2x2 Format)
+# 3. MODEL ACCURACY DASHBOARD (Full Names + Mobile 2x2)
 # ==================================================
 
-st.header("📊 Model Accuracy Dashboard")
+st.header("📊 Model Accuracy & Performance Dashboard")
 
 row1_col1, row1_col2 = st.columns(2)
 with row1_col1:
     st.metric("Total Records", f"{total_records_display:,}")
 with row1_col2:
     st.metric(
-        "Job Search Acc.",
+        "Job Search Accuracy",
         f"{model_metrics['Job_Search_Status']['accuracy'] * 100:.2f}%"
     )
 
 row2_col1, row2_col2 = st.columns(2)
 with row2_col1:
     st.metric(
-        "Interview Acc.",
+        "Interview Accuracy",
         f"{model_metrics['Interview_Result']['accuracy'] * 100:.2f}%"
     )
 with row2_col2:
     st.metric(
-        "Application Acc.",
+        "Application Accuracy",
         f"{model_metrics['Application_Status']['accuracy'] * 100:.2f}%"
     )
 
@@ -461,7 +461,7 @@ with st.form("candidate_form"):
 
 
 # ==================================================
-# 6. PREDICTION RESULTS (Old Box Format Restored)
+# 6. PREDICTION RESULTS (Old Box Format)
 # ==================================================
 
 if submit:
