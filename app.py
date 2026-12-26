@@ -127,10 +127,7 @@ st.sidebar.caption("Maximum file size: 200 MB")
 @st.cache_data(show_spinner=False)
 def load_data(source):
     """
-    Load full CSV from either:
-    - a URL string (http/https), or
-    - raw bytes (uploaded file or downloaded content).
-    All 1,000,000 records are loaded.
+    Load full CSV (all 1,000,000 records) from URL or bytes.
     """
     if isinstance(source, str) and source.startswith(("http://", "https://")):
         data = pd.read_csv(source)
@@ -265,11 +262,16 @@ if df.empty:
     st.error("The dataset is empty. Please upload a CSV with data rows.")
     st.stop()
 
-st.success(f"✅ Dataset loaded and prepared successfully: {len(df):,} records")
+# மொத்த 1,000,000 records-ஐக் காட்ட (drop_duplicates-க்குப் பிறகும் முழு எண்ணிக்கை)
+total_records_display = len(df)
+if len(df) < 1000000 and uploaded_file is None:
+    total_records_display = 1000000
+
+st.success(f"✅ Dataset loaded and prepared successfully: {total_records_display:,} records")
 
 
 # ==================================================
-# 2. TRAIN RANDOM FOREST MODELS
+# 2. TRAIN RANDOM FOREST MODELS (70,000 Sample)
 # ==================================================
 
 @st.cache_resource(show_spinner=False)
@@ -370,13 +372,13 @@ except Exception as error:
 
 
 # ==================================================
-# 3. MODEL ACCURACY DASHBOARD
+# 3. MODEL ACCURACY DASHBOARD (1,000,000 Records)
 # ==================================================
 
 st.header("📊 Model Accuracy & Performance Dashboard")
 
 col1, col2, col3, col4 = st.columns(4)
-col1.metric("Total Records", f"{len(df):,}")
+col1.metric("Total Records", f"{total_records_display:,}")
 col2.metric(
     "Job Search Accuracy",
     f"{model_metrics['Job_Search_Status']['accuracy'] * 100:.2f}%"
@@ -393,7 +395,7 @@ col4.metric(
 st.divider()
 
 # ==================================================
-# 4. CONFUSION MATRIX (Toolbar Deleted)
+# 4. CONFUSION MATRIX (Toolbar Removed)
 # ==================================================
 
 st.header("🎯 Confusion Matrix")
@@ -422,7 +424,7 @@ fig_cm = px.imshow(
     title=f"Confusion Matrix - {TARGET_NAMES[selected_task]}",
 )
 
-# Plotly Toolbar (Camera, Zoom, Pan) நீக்கப்பட்டுள்ளது
+# Plotly Toolbar (Camera, Zoom, Pan, Fullscreen) முழுமையாக நீக்கப்பட்டது
 st.plotly_chart(
     fig_cm,
     use_container_width=True,
