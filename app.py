@@ -22,38 +22,60 @@ st.set_page_config(
     layout="wide"
 )
 
-# மொபைலில் 2x2 Dashboard & அழகான வடிவமைப்பிற்கான CSS
+# மொபைல் மற்றும் டெஸ்க்டாப்பில் அனைத்தும் நடுவில் (Center Align) தெரிய CSS
 st.markdown("""
 <style>
+    /* மெட்ரிக் கார்டுகள் - பெயர் மற்றும் மதிப்பு நடுவில் */
     div[data-testid="stMetric"] {
         background-color: #ffffff;
         border: 1px solid #e0e0e0;
-        padding: 12px 10px;
-        border-radius: 10px;
+        padding: 15px 10px;
+        border-radius: 12px;
         box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-        text-align: center;
-    }
-    div[data-testid="stMetricValue"] {
-        font-size: 1.25rem !important;
-        color: #4a148c;
-        font-weight: bold;
+        text-align: center !important;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
     }
     div[data-testid="stMetricLabel"] {
-        font-size: 0.8rem !important;
+        font-size: 0.85rem !important;
         font-weight: bold;
         color: #333333;
+        text-align: center !important;
+        justify-content: center !important;
+        width: 100%;
     }
+    div[data-testid="stMetricLabel"] > div {
+        justify-content: center !important;
+    }
+    div[data-testid="stMetricValue"] {
+        font-size: 1.3rem !important;
+        color: #4a148c;
+        font-weight: bold;
+        text-align: center !important;
+        justify-content: center !important;
+        width: 100%;
+    }
+
+    /* தலைப்பு பேனர் */
     .header-banner {
         background: linear-gradient(90deg, #4a148c 0%, #7b1fa2 100%);
-        padding: 18px;
-        border-radius: 10px;
+        padding: 20px;
+        border-radius: 12px;
         color: white;
         text-align: center;
-        margin-bottom: 15px;
+        margin-bottom: 18px;
     }
-    .header-banner h1 { color: white !important; margin-bottom: 0; font-size: 1.8rem; }
-    .header-banner p { margin-top: 5px; font-size: 0.95rem; margin-bottom: 0; }
+    .header-banner h1 { color: white !important; margin-bottom: 0; font-size: 1.8rem; text-align: center; }
+    .header-banner p { margin-top: 5px; font-size: 0.95rem; margin-bottom: 0; text-align: center; }
 
+    /* Prediction Results பெட்டிகளும் நடுவில் */
+    div[data-testid="stNotification"] {
+        text-align: center;
+    }
+
+    /* மொபைலில் 2x2 கட்டங்கள் */
     @media (max-width: 768px) {
         div[data-testid="column"] {
             min-width: 45% !important;
@@ -345,7 +367,7 @@ except Exception as error:
 
 
 # ==================================================
-# 3. MODEL ACCURACY DASHBOARD (Full Names + Mobile 2x2)
+# 3. MODEL ACCURACY DASHBOARD (Center Aligned + Full Names)
 # ==================================================
 
 st.header("📊 Model Accuracy & Performance Dashboard")
@@ -461,7 +483,7 @@ with st.form("candidate_form"):
 
 
 # ==================================================
-# 6. PREDICTION RESULTS (Old Box Format)
+# 6. PREDICTION RESULTS (Old Box Format + Center)
 # ==================================================
 
 if submit:
