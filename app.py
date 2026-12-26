@@ -1,7 +1,6 @@
 import os
 import io
 import traceback
-import urllib.request
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -356,9 +355,6 @@ def train_models(source):
             "y_test": y_test,
             "predictions": predictions,
             "classes": model.named_steps["classifier"].classes_,
-            "train_records": len(X_train),
-            "test_records": len(X_test),
-            "total_sampled": len(model_data),
         }
 
     return models, metrics
@@ -373,49 +369,25 @@ except Exception as error:
 
 
 # ==================================================
-# 3. MODEL ACCURACY DASHBOARD (2x2 Mobile Grid)
+# 3. MODEL ACCURACY DASHBOARD
 # ==================================================
 
-st.header("📊 Model Accuracy Dashboard")
+st.header("📊 Model Accuracy & Performance Dashboard")
 
-col1, col2 = st.columns(2)
-with col1:
-    st.metric("Total Records", f"{len(df):,}")
-    st.metric(
-        "Interview Accuracy",
-        f"{model_metrics['Interview_Result']['accuracy'] * 100:.2f}%"
-    )
-with col2:
-    st.metric(
-        "Job Search Accuracy",
-        f"{model_metrics['Job_Search_Status']['accuracy'] * 100:.2f}%"
-    )
-    st.metric(
-        "Application Accuracy",
-        f"{model_metrics['Application_Status']['accuracy'] * 100:.2f}%"
-    )
-
-st.divider()
-
-# ==================================================
-# 3.1 TRAINING & TESTING RECORDS
-# ==================================================
-
-st.subheader("📑 Training & Testing Data Distribution")
-
-selected_target_for_records = st.selectbox(
-    "Select Model to view Train/Test records:",
-    options=TARGET_COLUMNS,
-    format_func=lambda target: TARGET_NAMES[target],
-    key="train_test_view"
+col1, col2, col3, col4 = st.columns(4)
+col1.metric("Total Records", f"{len(df):,}")
+col2.metric(
+    "Job Search Accuracy",
+    f"{model_metrics['Job_Search_Status']['accuracy'] * 100:.2f}%"
 )
-
-if selected_target_for_records in model_metrics:
-    selected_record_metrics = model_metrics[selected_target_for_records]
-    rec_col1, rec_col2, rec_col3 = st.columns(3)
-    rec_col1.metric("Total Sampled", f"{selected_record_metrics['total_sampled']:,}")
-    rec_col2.metric("Training (80%)", f"{selected_record_metrics['train_records']:,}")
-    rec_col3.metric("Testing (20%)", f"{selected_record_metrics['test_records']:,}")
+col3.metric(
+    "Interview Accuracy",
+    f"{model_metrics['Interview_Result']['accuracy'] * 100:.2f}%"
+)
+col4.metric(
+    "Application Accuracy",
+    f"{model_metrics['Application_Status']['accuracy'] * 100:.2f}%"
+)
 
 st.divider()
 
@@ -514,19 +486,18 @@ if submit:
 
     st.divider()
     st.header("✅ Prediction Results")
+    result_columns = st.columns(3)
 
-    for target in TARGET_COLUMNS:
+    for index, target in enumerate(TARGET_COLUMNS):
         model = models[target]
         prediction = model.predict(candidate)[0]
         probabilities = model.predict_proba(candidate)[0]
         confidence = float(probabilities.max() * 100)
 
-        with st.container():
+        with result_columns[index]:
             st.subheader(TARGET_NAMES[target])
-            st.success(f"Predicted Result: **{prediction}**")
-            st.progress(int(confidence))
-            st.caption(f"Confidence: {confidence:.2f}%")
-            st.write("---")
+            st.success(f"Predicted Result: {prediction}")
+            st.metric("Prediction Confidence", f"{confidence:.2f}%")
 
     st.subheader("Candidate Input Details")
     st.dataframe(candidate, use_container_width=True)
