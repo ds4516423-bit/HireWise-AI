@@ -375,7 +375,7 @@ st.divider()
 
 
 # ==================================================
-# 4. CONFUSION MATRIX (Old Selectbox Format Restored)
+# 4. CONFUSION MATRIX (Selectbox Format)
 # ==================================================
 
 st.header("🎯 Confusion Matrix")
@@ -411,7 +411,6 @@ fig_cm.update_layout(
     coloraxis_colorbar=dict(title="Count", thickness=15),
 )
 
-# Plotly Toolbar முழுமையாக நீக்கப்பட்டு, மொபைலில் தவறுதலாக மாறாமல் இருக்க staticPlot
 st.plotly_chart(
     fig_cm,
     use_container_width=True,
@@ -462,7 +461,7 @@ with st.form("candidate_form"):
 
 
 # ==================================================
-# 6. PREDICTION RESULTS
+# 6. PREDICTION RESULTS (Old Box Format Restored)
 # ==================================================
 
 if submit:
@@ -487,10 +486,12 @@ if submit:
 
         with st.container():
             st.subheader(TARGET_NAMES[target])
-            st.success(f"Predicted Result: **{prediction}**")
-            st.progress(int(confidence))
-            st.caption(f"Confidence: {confidence:.2f}%")
-            st.write("---")
+            st.success(f"Predicted Result: {prediction}")
+            st.metric("Prediction Confidence", f"{confidence:.2f}%")
+            st.write("")
+
+    st.subheader("Candidate Input Details")
+    st.dataframe(candidate, use_container_width=True)
 
 
 # ==================================================
